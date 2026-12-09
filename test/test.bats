@@ -7,13 +7,15 @@ setup() {
 
 	pushd "$ROOT" || exit
 
-	# Stand-ins for the cluster tools: each one prints the command it got
+	# Stand-ins for the cluster tools: each one prints the command it got.
+	# helm lists no releases. jq is the real one
 	STUBS="$BATS_TEST_TMPDIR/bin"
 	mkdir -p "$STUBS"
-	for tool in helm kubectl jq yq; do
+	for tool in helm kubectl yq; do
 		printf '#!/bin/sh\necho "%s $*"\n' "$tool" >"$STUBS/$tool"
 		chmod +x "$STUBS/$tool"
 	done
+	printf '#!/bin/sh\ncase "$*" in list*) echo "[]" ;; *) echo "helm $*" ;; esac\n' >"$STUBS/helm"
 	PATH="$STUBS:$PATH"
 
 	unset TRENTO_K8S_NAMESPACE TRENTO_CHART_RELEASE_NAME
@@ -82,9 +84,9 @@ teardown() {
 	[[ "$output" == *"kubectl get events -n trento"* ]]
 }
 
-# helm prints a manifest with a Secret, a ConfigMap and a Deployment; jq and yq are the real ones
+# helm prints a manifest with a Secret, a ConfigMap and a Deployment; yq is the real one
 manifest_helm() {
-	rm "$STUBS/jq" "$STUBS/yq"
+	rm "$STUBS/yq"
 	cat >"$STUBS/manifest.yaml" <<-'YAML'
 		---
 		apiVersion: v1
@@ -161,4 +163,24 @@ python_yq() {
 
 	[[ "$output" != *"secret-in-url"* ]]
 	[[ "$output" == *'"DATABASE_URL": "ecto://trento_user:*REMOVED*@db:5432/trento"'* ]]
+}
+
+# helm lists the releases given as $1 (JSON)
+releases_helm() {
+	printf '%s\n' "$1" >"$STUBS/releases.json"
+	printf '#!/bin/sh\ncase "$*" in "list -n trento -o json") cat "%s" ;; *) echo "helm $*" ;; esac\n' "$STUBS/releases.json" >"$STUBS/helm"
+}
+
+@test "it should use the trento-server release of the namespace" {
+	releases_helm '[{"name":"nginx","chart":"nginx-1.0.0"},{"name":"my-trento","chart":"trento-server-3.2.0"}]'
+	run bash ./trento-support.sh --output stdout --collect kubernetes -n trento
+
+	[[ "$output" == *"kubectl logs deploy/my-trento-web -n trento"* ]]
+}
+
+@test "it should use the trento-server release name when the namespace has several" {
+	releases_helm '[{"name":"trento-a","chart":"trento-server-3.2.0"},{"name":"trento-b","chart":"trento-server-3.1.0"}]'
+	run bash ./trento-support.sh --output stdout --collect kubernetes -n trento
+
+	[[ "$output" == *"kubectl logs deploy/trento-server-web -n trento"* ]]
 }
