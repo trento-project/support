@@ -81,3 +81,67 @@ teardown() {
 	[[ "$output" == *"Error from server (NotFound)"* ]]
 	[[ "$output" == *"kubectl get events -n trento"* ]]
 }
+
+# helm prints a manifest with a Secret, a ConfigMap and a Deployment; jq and yq are the real ones
+manifest_helm() {
+	rm "$STUBS/jq" "$STUBS/yq"
+	cat >"$STUBS/manifest.yaml" <<-'YAML'
+		---
+		apiVersion: v1
+		kind: Secret
+		metadata:
+		  name: trento-server-rabbitmq
+		data:
+		  rabbitmq-password: c2VjcmV0LWluLWRhdGE=
+		---
+		apiVersion: v1
+		kind: ConfigMap
+		metadata:
+		  name: trento-server-web-configmap
+		data:
+		  DATABASE_URL: ecto://trento_user:secret-in-url@db:5432/trento
+		---
+		apiVersion: apps/v1
+		kind: Deployment
+		metadata:
+		  name: trento-server-web
+		spec:
+		  template:
+		    spec:
+		      containers:
+		        - name: web
+		          env:
+		            - name: PGPASSWORD
+		              value: secret-in-env
+		            - name: LOG_LEVEL
+		              value: info
+	YAML
+	printf '#!/bin/sh\ncase "$*" in "get manifest"*) cat "%s" ;; *) echo "helm $*" ;; esac\n' "$STUBS/manifest.yaml" >"$STUBS/helm"
+}
+
+@test "it should collect the manifest with the yq that SUSE ships" {
+	manifest_helm
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" != *"lexer"* ]]
+	[[ "$output" == *'"name": "trento-server-web"'* ]]
+	[[ "$output" == *'"LOG_LEVEL"'* ]]
+}
+
+@test "it should mask the Secret data and the secret env values of the manifest" {
+	manifest_helm
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" == *'"rabbitmq-password": "*REMOVED*"'* ]]
+	[[ "$output" != *"c2VjcmV0LWluLWRhdGE="* ]]
+	[[ "$output" != *"secret-in-env"* ]]
+	[[ "$output" == *'"value": "info"'* ]]
+}
+
+@test "it should mask the passwords in the URLs of the manifest" {
+	manifest_helm
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" != *"secret-in-url"* ]]
+	[[ "$output" == *'"DATABASE_URL": "ecto://trento_user:*REMOVED*@db:5432/trento"'* ]]
+}
