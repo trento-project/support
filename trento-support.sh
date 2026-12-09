@@ -37,7 +37,10 @@ collect_base_system() {
 
 	echo "#==[ Command ]======================================#"
 	echo "# $(which helm) get manifest $RELEASE_NAME -n $NAMESPACE"
-	helm get manifest "$RELEASE_NAME" -n "$NAMESPACE" | yq -n '[inputs]' | jq 'walk(if type == "object" then del(.data."postgresql-password", .data."postgresql-postgres-password", .secretKeyRef, ."admin-user", ."admin-password", ."SMTP_PASSWORD", ."ADMIN_USER", ."ADMIN_PASSWORD", ."SECRET_KEY_BASE", ."ACCESS_TOKEN_ENC_SECRET", ."REFRESH_TOKEN_ENC_SECRET") else . end)'
+	helm get manifest "$RELEASE_NAME" -n "$NAMESPACE" | yq ea -o=json '[.]' | jq 'walk(if type == "object" then del(.data."postgresql-password", .data."postgresql-postgres-password", .secretKeyRef, ."admin-user", ."admin-password", ."SMTP_PASSWORD", ."ADMIN_USER", ."ADMIN_PASSWORD", ."SECRET_KEY_BASE", ."ACCESS_TOKEN_ENC_SECRET", ."REFRESH_TOKEN_ENC_SECRET") else . end)' |
+		jq 'walk(if type == "object" and .kind == "Secret" then (if .data then .data |= map_values("*REMOVED*") else . end) | (if .stringData then .stringData |= map_values("*REMOVED*") else . end) else . end)' |
+		jq 'walk(if type == "object" and (.name | type) == "string" and has("value") and (.name | test("pass|secret|token|key"; "i")) then .value = "*REMOVED*" else . end)' |
+		jq 'walk(if type == "string" then sub("^(?<scheme>[a-z][a-z0-9+.-]*://[^:/@]*:)[^@/]*@"; "\(.scheme)*REMOVED*@") else . end)'
 
 	echo "#==[ Command ]======================================#"
 	echo "# $(which helm) get notes $RELEASE_NAME -n $NAMESPACE"
