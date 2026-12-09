@@ -9,12 +9,12 @@
 #
 # Usage: sudo bash trento-shim.sh [--ref REF] [--dir DIR] shim|unshim|status
 #   -r, --ref REF  branch, tag or commit to download from
-#                  (env TRENTO_SHIM_REF, default: plugin-config-names)
+#                  (env TRENTO_SHIM_REF, default: plugin-usr-local-bin)
 #   -d, --dir DIR  absolute path of the folder for the downloaded files
 #                  (env TRENTO_SHIM_DIR, default: /root/trento-fixed)
 set -euo pipefail
 
-REF=${TRENTO_SHIM_REF:-plugin-config-names}
+REF=${TRENTO_SHIM_REF:-plugin-usr-local-bin}
 DIR=${TRENTO_SHIM_DIR:-/root/trento-fixed}
 PLUGIN=/usr/lib/supportconfig/plugins/trento
 TOOL=/usr/bin/trento-support
