@@ -15,7 +15,7 @@ declare -A VALID_FACILITIES=(
 # These two variables can be set from the env as its the
 # supportconfig plugin wrapper doesn't allow for arguments
 RELEASE_NAME=${TRENTO_CHART_RELEASE_NAME:-"trento-server"}
-NAMESPACE=${TRENTO_K8S_NAMESPACE:-"default"}
+NAMESPACE=${TRENTO_K8S_NAMESPACE:-}
 OUTPUT=/dev/stdout
 
 indent() { sed 's/^/  /'; }
@@ -120,7 +120,8 @@ usage() {
 		        -c, --collect       Collection options: base|kubernetes|all
 		        -r, --release-name  Release name to use for the chart installation. Default value: "trento-server".
 		                            Can also be set with the TRENTO_CHART_RELEASE_NAME environment variable.
-		        -n, --namespace     Kubernetes namespace used when installing the chart. Default value: "default".
+		        -n, --namespace     Kubernetes namespace used when installing the chart. Default value: the namespace
+		                            of the current kubectl context, else "default".
 		                            Can also be set with the TRENTO_K8S_NAMESPACE environment variable.
 		        -h, --help
 
@@ -240,4 +241,8 @@ check_deps() {
 }
 
 cmdline "${ARGS[@]}"
+if [[ -z "$NAMESPACE" ]]; then
+	NAMESPACE=$(kubectl config view --minify -o jsonpath='{..namespace}' 2>/dev/null || true)
+	NAMESPACE=${NAMESPACE:-default}
+fi
 generate_output
