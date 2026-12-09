@@ -7,7 +7,6 @@ set -e
 
 readonly ARGS=("$@")
 declare -A VALID_FACILITIES=(
-	["configuration"]="configuration"
 	["base"]="base"
 	["kubernetes"]="kubernetes"
 	["all"]="all"
@@ -20,12 +19,6 @@ NAMESPACE=${TRENTO_K8S_NAMESPACE:-"default"}
 OUTPUT=/dev/stdout
 
 indent() { sed 's/^/  /'; }
-
-collect_trento_configuration() {
-	echo "#==[ Configuration File ]===========================#"
-	echo "# /etc/trento/installer.conf"
-	echo "$(</etc/trento/installer.conf)"
-} &>"$OUTPUT"
 
 collect_base_system() {
 	if [ "$COLLECT_K3S" != "false" ]; then
@@ -92,7 +85,6 @@ collect_kubernetes_state() {
 } &>"$OUTPUT"
 
 collect_all() {
-	collect_trento_configuration || echo "Error $? during 'configuration' collection"
 	collect_base_system || echo "Error $? during 'base' collection"
 	collect_kubernetes_state || echo "Error $? during 'kubernetes' collection"
 }
@@ -101,10 +93,6 @@ generate_output() {
 	if [[ " ${arr[*]} " =~ "all" ]]; then
 		collect_all
 	else
-		if [[ " ${arr[*]} " =~ "configuration" ]]; then
-			collect_trento_configuration
-		fi
-
 		if [[ " ${arr[*]} " =~ "base" ]]; then
 			collect_base_system
 		fi
@@ -129,7 +117,7 @@ usage() {
 
 		    Options:
 		        -o, --output        Output type. Options: stdout|file|file-tgz
-		        -c, --collect       Collection options: configuration|base|kubernetes|all
+		        -c, --collect       Collection options: base|kubernetes|all
 		        -r, --release-name  Release name to use for the chart installation. Default value: "trento-server".
 		                            Can also be set with the TRENTO_CHART_RELEASE_NAME environment variable.
 		        -n, --namespace     Kubernetes namespace used when installing the chart. Default value: "default".
