@@ -15,6 +15,8 @@ setup() {
 		chmod +x "$STUBS/$tool"
 	done
 	PATH="$STUBS:$PATH"
+
+	unset TRENTO_K8S_NAMESPACE TRENTO_CHART_RELEASE_NAME
 }
 
 teardown() {
@@ -35,4 +37,18 @@ teardown() {
 	report=$(cat ./*_support.txt)
 	[[ "$report" == *"helm version"* ]]
 	[[ "$report" == *"kubectl get pods"* ]]
+}
+
+@test "it should use the namespace of the kubectl context" {
+	printf '#!/bin/sh\ncase "$*" in "config view"*) echo trento ;; *) echo "kubectl $*" ;; esac\n' >"$STUBS/kubectl"
+	run bash ./trento-support.sh --output stdout --collect kubernetes
+
+	[[ "$output" == *"kubectl get pods -n trento"* ]]
+}
+
+@test "it should use the default namespace when the kubectl context has none" {
+	printf '#!/bin/sh\ncase "$*" in "config view"*) ;; *) echo "kubectl $*" ;; esac\n' >"$STUBS/kubectl"
+	run bash ./trento-support.sh --output stdout --collect kubernetes
+
+	[[ "$output" == *"kubectl get pods -n default"* ]]
 }
