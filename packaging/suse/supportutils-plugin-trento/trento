@@ -184,9 +184,10 @@ log_entry $OF section "Supportconfig Plugin for $TITLE v${SVER}"
 ## Check for different Trento deployment types ##
 
 ### Trento Server - Kubernetes ###
-if rpm -q --quiet helm kubernetes-client; then
+if command -v helm &>/dev/null && command -v kubectl &>/dev/null; then
+    # trento-support reopens /dev/stdout for each section: the pipe keeps it from emptying this file
     command -v trento-support &>/dev/null &&
-        trento-support --output stdout --collect all --output stdout
+        trento-support --output stdout --collect all --output stdout | cat
 fi
 
 ### Trento Server - Systemd ###
