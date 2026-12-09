@@ -34,7 +34,6 @@ Requires:       supportutils
 Suggests:       yq
 Suggests:       jq
 Suggests:       helm
-Suggests:       kubernetes-client
 
 %description
 Supportconfig plugin for Trento.
