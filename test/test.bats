@@ -81,3 +81,84 @@ teardown() {
 	[[ "$output" == *"Error from server (NotFound)"* ]]
 	[[ "$output" == *"kubectl get events -n trento"* ]]
 }
+
+# helm prints a manifest with a Secret, a ConfigMap and a Deployment; jq and yq are the real ones
+manifest_helm() {
+	rm "$STUBS/jq" "$STUBS/yq"
+	cat >"$STUBS/manifest.yaml" <<-'YAML'
+		---
+		apiVersion: v1
+		kind: Secret
+		metadata:
+		  name: trento-server-rabbitmq
+		data:
+		  rabbitmq-password: c2VjcmV0LWluLWRhdGE=
+		---
+		apiVersion: v1
+		kind: ConfigMap
+		metadata:
+		  name: trento-server-web-configmap
+		data:
+		  DATABASE_URL: ecto://trento_user:secret-in-url@db:5432/trento
+		---
+		apiVersion: apps/v1
+		kind: Deployment
+		metadata:
+		  name: trento-server-web
+		spec:
+		  template:
+		    spec:
+		      containers:
+		        - name: web
+		          env:
+		            - name: PGPASSWORD
+		              value: secret-in-env
+		            - name: LOG_LEVEL
+		              value: info
+	YAML
+	printf '#!/bin/sh\ncase "$*" in "get manifest"*) cat "%s" ;; *) echo "helm $*" ;; esac\n' "$STUBS/manifest.yaml" >"$STUBS/helm"
+}
+
+# yq with the command line of the Python yq, a jq wrapper: "-s ." reads all the documents, "ea" is not an option
+python_yq() {
+	# shellcheck disable=SC2016 # the stand-in expands the variables when it runs
+	printf '#!/bin/sh\ncase "$1" in\n--version) echo "yq 3.2.2" ;;\n-s) exec "%s" ea -o=json "[.]" ;;\nea) echo "jq: Unknown option -o" >&2; exit 2 ;;\n*) exec "%s" "$@" ;;\nesac\n' "$(command -v yq)" "$(command -v yq)" >"$STUBS/yq"
+	chmod +x "$STUBS/yq"
+}
+
+@test "it should collect the manifest with the Go yq" {
+	manifest_helm
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" != *"lexer"* ]]
+	[[ "$output" == *'"name": "trento-server-web"'* ]]
+	[[ "$output" == *'"LOG_LEVEL"'* ]]
+}
+
+@test "it should collect the manifest with the Python yq of SLES for SAP 15 SP4 and SP5" {
+	manifest_helm
+	python_yq
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" != *"Unknown option"* ]]
+	[[ "$output" == *'"name": "trento-server-web"'* ]]
+	[[ "$output" == *'"DATABASE_URL": "ecto://trento_user:*REMOVED*@db:5432/trento"'* ]]
+}
+
+@test "it should mask the Secret data and the secret env values of the manifest" {
+	manifest_helm
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" == *'"rabbitmq-password": "*REMOVED*"'* ]]
+	[[ "$output" != *"c2VjcmV0LWluLWRhdGE="* ]]
+	[[ "$output" != *"secret-in-env"* ]]
+	[[ "$output" == *'"value": "info"'* ]]
+}
+
+@test "it should mask the passwords in the URLs of the manifest" {
+	manifest_helm
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" != *"secret-in-url"* ]]
+	[[ "$output" == *'"DATABASE_URL": "ecto://trento_user:*REMOVED*@db:5432/trento"'* ]]
+}
