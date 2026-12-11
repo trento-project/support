@@ -119,13 +119,30 @@ manifest_helm() {
 	printf '#!/bin/sh\ncase "$*" in "get manifest"*) cat "%s" ;; *) echo "helm $*" ;; esac\n' "$STUBS/manifest.yaml" >"$STUBS/helm"
 }
 
-@test "it should collect the manifest with the yq that SUSE ships" {
+# yq with the command line of the Python yq, a jq wrapper: "-s ." reads all the documents, "ea" is not an option
+python_yq() {
+	# shellcheck disable=SC2016 # the stand-in expands the variables when it runs
+	printf '#!/bin/sh\ncase "$1" in\n--version) echo "yq 3.2.2" ;;\n-s) exec "%s" ea -o=json "[.]" ;;\nea) echo "jq: Unknown option -o" >&2; exit 2 ;;\n*) exec "%s" "$@" ;;\nesac\n' "$(command -v yq)" "$(command -v yq)" >"$STUBS/yq"
+	chmod +x "$STUBS/yq"
+}
+
+@test "it should collect the manifest with the Go yq" {
 	manifest_helm
 	run bash ./trento-support.sh --output stdout --collect base -n trento
 
 	[[ "$output" != *"lexer"* ]]
 	[[ "$output" == *'"name": "trento-server-web"'* ]]
 	[[ "$output" == *'"LOG_LEVEL"'* ]]
+}
+
+@test "it should collect the manifest with the Python yq of SLES for SAP 15 SP4 and SP5" {
+	manifest_helm
+	python_yq
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[[ "$output" != *"Unknown option"* ]]
+	[[ "$output" == *'"name": "trento-server-web"'* ]]
+	[[ "$output" == *'"DATABASE_URL": "ecto://trento_user:*REMOVED*@db:5432/trento"'* ]]
 }
 
 @test "it should mask the Secret data and the secret env values of the manifest" {
