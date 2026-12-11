@@ -17,6 +17,7 @@ declare -A VALID_FACILITIES=(
 RELEASE_NAME=${TRENTO_CHART_RELEASE_NAME:-"trento-server"}
 NAMESPACE=${TRENTO_K8S_NAMESPACE:-"trento"}
 OUTPUT=/dev/stdout
+RELEASE_MISSING=
 
 indent() { sed 's/^/  /'; }
 
@@ -262,4 +263,10 @@ check_deps() {
 }
 
 cmdline "${ARGS[@]}"
+if ! HELM_ERROR=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>&1 >/dev/null); then
+	RELEASE_MISSING="helm status $RELEASE_NAME -n $NAMESPACE failed: ${HELM_ERROR//$'\n'/ }. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."
+	echo "$RELEASE_MISSING" >&2
+	[[ "$OUTPUT" == /dev/stdout ]] || echo "$RELEASE_MISSING" >>"$OUTPUT"
+fi
 generate_output
+[[ -z "${RELEASE_MISSING:-}" ]] || exit 1

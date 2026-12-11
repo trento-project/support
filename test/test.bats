@@ -162,3 +162,48 @@ python_yq() {
 	[[ "$output" != *"secret-in-url"* ]]
 	[[ "$output" == *'"DATABASE_URL": "ecto://trento_user:*REMOVED*@db:5432/trento"'* ]]
 }
+
+@test "it should use the trento-server release by default" {
+	run bash ./trento-support.sh --output stdout --collect all
+
+	[[ "$output" == *"helm get hooks trento-server -n trento"* ]]
+}
+
+# helm status fails with the error given as $1; the other helm commands print the command they got
+failing_status_helm() {
+	printf '#!/bin/sh\ncase "$*" in status*) echo "%s" >&2; exit 1 ;; *) echo "helm $*" ;; esac\n' "$1" >"$STUBS/helm"
+}
+
+@test "it should name the variables to set when the release is not found" {
+	failing_status_helm "Error: release: not found"
+	run bash ./trento-support.sh --output stdout --collect all
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"helm status trento-server -n trento failed: Error: release: not found. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."* ]]
+	[ "$(grep -c 'helm status trento-server -n trento failed' <<<"$output")" -eq 1 ]
+	[[ "$output" == *"kubectl get nodes"* ]]
+}
+
+@test "it should show the helm error when helm cannot reach the cluster" {
+	failing_status_helm "Error: Kubernetes cluster unreachable"
+	run bash ./trento-support.sh --output stdout --collect all
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"helm status trento-server -n trento failed: Error: Kubernetes cluster unreachable."* ]]
+}
+
+@test "it should write the message once to the output file" {
+	failing_status_helm "Error: release: not found"
+	cd "$BATS_TEST_TMPDIR"
+	run bash "$ROOT/trento-support.sh" --output file --collect all
+
+	[ "$status" -eq 1 ]
+	[ "$(grep -c 'helm status trento-server -n trento failed' ./*_support.txt)" -eq 1 ]
+	[ "$(grep -c 'helm status trento-server -n trento failed' <<<"$output")" -eq 1 ]
+}
+
+@test "it should ignore a RELEASE_MISSING value from the environment" {
+	RELEASE_MISSING=inherited run bash ./trento-support.sh --output stdout --collect all
+
+	[ "$status" -eq 0 ]
+}
