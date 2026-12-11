@@ -78,7 +78,7 @@ jobs:
   obs-sync:
     name: OBS sync
     if: fromJSON(vars.OBS_ENABLED) && github.event_name == 'push'
-    uses: trento-project/.github/.github/workflows/obs-sync.yaml@9eeba3813dd18bf0350ba0c867ef0f3f2cc26342 # v1.13.0
+    uses: trento-project/.github/.github/workflows/obs-sync.yaml@e639a3318eaf4341cdc07dbe0f94076b0c877506 # v1.13.1
     needs:
       - static-analysis
       - test
@@ -106,6 +106,6 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: trento-project/.github/.github/workflows/dependabot-auto-merge.yaml@9eeba3813dd18bf0350ba0c867ef0f3f2cc26342 # v1.13.0
+    uses: trento-project/.github/.github/workflows/dependabot-auto-merge.yaml@e639a3318eaf4341cdc07dbe0f94076b0c877506 # v1.13.1
     secrets:
       gh_token: ${{ secrets.TRENTOBOT_GH_PAT }}
