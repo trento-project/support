@@ -246,3 +246,13 @@ k3s_copy() {
 
 	[[ "$output" == *"KUBECONFIG="$'\n'* ]]
 }
+
+@test "it should run without the which command" {
+	SYS="$BATS_TEST_TMPDIR/sys"
+	mkdir -p "$SYS"
+	for tool in bash sed date cat grep; do ln -s "$(command -v "$tool")" "$SYS/$tool"; done
+	PATH="$STUBS:$SYS" run "$BASH" ./trento-support.sh --output stdout --collect base
+
+	[[ "$output" != *"is required"* ]]
+	[[ "$output" == *"helm get hooks trento-server -n trento"* ]]
+}

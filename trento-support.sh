@@ -36,15 +36,15 @@ collect_base_system() {
 	fi
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which helm) version"
+	echo "# $(command -v helm) version"
 	helm version
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which helm) get hooks $RELEASE_NAME -n $NAMESPACE"
+	echo "# $(command -v helm) get hooks $RELEASE_NAME -n $NAMESPACE"
 	helm get hooks "$RELEASE_NAME" -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which helm) get manifest $RELEASE_NAME -n $NAMESPACE"
+	echo "# $(command -v helm) get manifest $RELEASE_NAME -n $NAMESPACE"
 	# SLES for SAP 15 SP4 and SP5 ship the Python yq, PackageHub ships the Go yq
 	ALL_DOCUMENTS=(-s .)
 	if yq --version 2>&1 | grep -q mikefarah; then ALL_DOCUMENTS=(ea -o=json '[.]'); fi
@@ -54,62 +54,62 @@ collect_base_system() {
 		jq 'walk(if type == "string" then sub("^(?<scheme>[a-z][a-z0-9+.-]*://[^:/@]*:)[^@/]*@"; "\(.scheme)*REMOVED*@") else . end)'
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which helm) get notes $RELEASE_NAME -n $NAMESPACE"
+	echo "# $(command -v helm) get notes $RELEASE_NAME -n $NAMESPACE"
 	helm get notes "$RELEASE_NAME" -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which helm) get values $RELEASE_NAME -n $NAMESPACE"
+	echo "# $(command -v helm) get values $RELEASE_NAME -n $NAMESPACE"
 	helm get values "$RELEASE_NAME" -n "$NAMESPACE" | yq 'del(."trento-web".adminUser)'
 } &>>"$OUTPUT"
 
 collect_kubernetes_state() {
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) get nodes -o wide -n $NAMESPACE"
+	echo "# $(command -v kubectl) get nodes -o wide -n $NAMESPACE"
 	kubectl get nodes -o wide -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) get pods -n $NAMESPACE"
+	echo "# $(command -v kubectl) get pods -n $NAMESPACE"
 	kubectl get pods -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) logs deploy/$RELEASE_NAME-wanda -c init -n $NAMESPACE"
+	echo "# $(command -v kubectl) logs deploy/$RELEASE_NAME-wanda -c init -n $NAMESPACE"
 	kubectl logs deploy/"$RELEASE_NAME"-wanda -c init -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) logs deploy/$RELEASE_NAME-wanda -n $NAMESPACE"
+	echo "# $(command -v kubectl) logs deploy/$RELEASE_NAME-wanda -n $NAMESPACE"
 	kubectl logs deploy/"$RELEASE_NAME"-wanda -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) logs deploy/$RELEASE_NAME-web -c init -n $NAMESPACE"
+	echo "# $(command -v kubectl) logs deploy/$RELEASE_NAME-web -c init -n $NAMESPACE"
 	kubectl logs deploy/"$RELEASE_NAME"-web -c init -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) logs deploy/$RELEASE_NAME-web -n $NAMESPACE"
+	echo "# $(command -v kubectl) logs deploy/$RELEASE_NAME-web -n $NAMESPACE"
 	kubectl logs deploy/"$RELEASE_NAME"-web -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) describe deployments -n $NAMESPACE"
+	echo "# $(command -v kubectl) describe deployments -n $NAMESPACE"
 	kubectl describe deployments -n "$NAMESPACE"
 
 	# PostgreSQL, RabbitMQ, Prometheus and the MCP server are optional in the chart
 	for component in sts/"$RELEASE_NAME"-postgresql sts/"$RELEASE_NAME"-rabbitmq \
 		deploy/"$RELEASE_NAME"-prometheus-server deploy/"$RELEASE_NAME"-mcp-server; do
 		echo "#==[ Command ]======================================#"
-		echo "# $(which kubectl) logs $component -n $NAMESPACE"
+		echo "# $(command -v kubectl) logs $component -n $NAMESPACE"
 		kubectl logs "$component" -n "$NAMESPACE" || true
 	done
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) describe pods -n $NAMESPACE"
+	echo "# $(command -v kubectl) describe pods -n $NAMESPACE"
 	kubectl describe pods -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which kubectl) get events -n $NAMESPACE"
+	echo "# $(command -v kubectl) get events -n $NAMESPACE"
 	kubectl get events -n "$NAMESPACE"
 
 	if [ "$COLLECT_CRICTL" != "false" ]; then
 		echo "#==[ Command ]======================================#"
-		echo "# $(which crictl) images"
+		echo "# $(command -v crictl) images"
 		crictl images
 	fi
 } &>>"$OUTPUT"
@@ -245,26 +245,26 @@ cmdline() {
 }
 
 check_deps() {
-	if ! which jq >/dev/null 2>&1; then
+	if ! command -v jq >/dev/null 2>&1; then
 		echo "error: jq is required and not installed"
 		exit 1
 	fi
-	if ! which yq >/dev/null 2>&1; then
+	if ! command -v yq >/dev/null 2>&1; then
 		echo "error: yq is required and not installed"
 		exit 1
 	fi
-	if ! which helm >/dev/null 2>&1; then
+	if ! command -v helm >/dev/null 2>&1; then
 		echo "error: helm is required and not installed"
 		exit 1
 	fi
-	if ! which kubectl >/dev/null 2>&1; then
+	if ! command -v kubectl >/dev/null 2>&1; then
 		echo "error: kubectl is required and not installed"
 		exit 1
 	fi
-	if ! which crictl >/dev/null 2>&1; then
+	if ! command -v crictl >/dev/null 2>&1; then
 		COLLECT_CRICTL=false
 	fi
-	if ! which k3s >/dev/null 2>&1; then
+	if ! command -v k3s >/dev/null 2>&1; then
 		COLLECT_K3S=false
 	fi
 }
