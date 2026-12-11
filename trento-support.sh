@@ -5,6 +5,9 @@
 
 set -e
 
+# K3s and the helm install script put kubectl and helm in /usr/local/bin, which is not in the PATH of sudo on SLES 16
+PATH="$PATH:/usr/local/bin"
+
 readonly ARGS=("$@")
 declare -A VALID_FACILITIES=(
 	["base"]="base"
