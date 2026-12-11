@@ -56,3 +56,28 @@ teardown() {
 
 	[[ "$output" == *"kubectl get pods -n suse-trento"* ]]
 }
+
+@test "it should collect the logs of the other chart components" {
+	run bash ./trento-support.sh --output stdout --collect kubernetes -n trento
+
+	[[ "$output" == *"kubectl logs sts/trento-server-postgresql -n trento"* ]]
+	[[ "$output" == *"kubectl logs sts/trento-server-rabbitmq -n trento"* ]]
+	[[ "$output" == *"kubectl logs deploy/trento-server-prometheus-server -n trento"* ]]
+	[[ "$output" == *"kubectl logs deploy/trento-server-mcp-server -n trento"* ]]
+}
+
+@test "it should collect the pod descriptions and the events" {
+	run bash ./trento-support.sh --output stdout --collect kubernetes -n trento
+
+	[[ "$output" == *"kubectl describe pods -n trento"* ]]
+	[[ "$output" == *"kubectl get events -n trento"* ]]
+}
+
+@test "it should go on when a component is not deployed" {
+	printf '#!/bin/sh\ncase "$*" in *mcp-server*) echo "Error from server (NotFound)" >&2; exit 1 ;; *) echo "kubectl $*" ;; esac\n' >"$STUBS/kubectl"
+	run bash ./trento-support.sh --output stdout --collect kubernetes -n trento
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Error from server (NotFound)"* ]]
+	[[ "$output" == *"kubectl get events -n trento"* ]]
+}
