@@ -39,39 +39,20 @@ teardown() {
 	[[ "$report" == *"kubectl get pods"* ]]
 }
 
-@test "it should use the namespace of the kubectl context" {
-	printf '#!/bin/sh\ncase "$*" in "config view"*) echo trento ;; *) echo "kubectl $*" ;; esac\n' >"$STUBS/kubectl"
+@test "it should use the trento namespace by default" {
 	run bash ./trento-support.sh --output stdout --collect kubernetes
 
 	[[ "$output" == *"kubectl get pods -n trento"* ]]
 }
 
-@test "it should use the default namespace when the kubectl context has none" {
-	rm -f "$STUBS/jq"
-	printf '#!/bin/sh\ncase "$*" in "config view"*) ;; *) echo "kubectl $*" ;; esac\n' >"$STUBS/kubectl"
-	run bash ./trento-support.sh --output stdout --collect kubernetes
+@test "it should use the namespace of TRENTO_K8S_NAMESPACE" {
+	TRENTO_K8S_NAMESPACE=default run bash ./trento-support.sh --output stdout --collect kubernetes
 
 	[[ "$output" == *"kubectl get pods -n default"* ]]
 }
 
-# The kubectl context has no namespace, and helm lists the releases of all namespaces given as $1 (JSON)
-all_releases_helm() {
-	rm -f "$STUBS/jq"
-	printf '#!/bin/sh\ncase "$*" in "config view"*) ;; *) echo "kubectl $*" ;; esac\n' >"$STUBS/kubectl"
-	printf '%s\n' "$1" >"$STUBS/releases.json"
-	printf '#!/bin/sh\ncase "$*" in "list -A"*) cat "%s" ;; *) echo "helm $*" ;; esac\n' "$STUBS/releases.json" >"$STUBS/helm"
-}
-
-@test "it should use the namespace of the only trento-server release when the kubectl context has none" {
-	all_releases_helm '[{"name":"trento-server","namespace":"suse-trento","chart":"trento-server-3.2.0"},{"name":"rancher","namespace":"cattle-system","chart":"rancher-2.13.0"}]'
-	run bash ./trento-support.sh --output stdout --collect kubernetes
+@test "it should prefer the -n option to TRENTO_K8S_NAMESPACE" {
+	TRENTO_K8S_NAMESPACE=default run bash ./trento-support.sh --output stdout --collect kubernetes -n suse-trento
 
 	[[ "$output" == *"kubectl get pods -n suse-trento"* ]]
-}
-
-@test "it should use the default namespace when several namespaces have a trento-server release" {
-	all_releases_helm '[{"name":"trento-server","namespace":"trento","chart":"trento-server-3.2.0"},{"name":"trento-server","namespace":"trento-test","chart":"trento-server-3.1.0"}]'
-	run bash ./trento-support.sh --output stdout --collect kubernetes
-
-	[[ "$output" == *"kubectl get pods -n default"* ]]
 }
