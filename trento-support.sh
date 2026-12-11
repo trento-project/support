@@ -14,9 +14,10 @@ declare -A VALID_FACILITIES=(
 
 # These two variables can be set from the env as its the
 # supportconfig plugin wrapper doesn't allow for arguments
-RELEASE_NAME=${TRENTO_CHART_RELEASE_NAME:-}
+RELEASE_NAME=${TRENTO_CHART_RELEASE_NAME:-"trento-server"}
 NAMESPACE=${TRENTO_K8S_NAMESPACE:-"trento"}
 OUTPUT=/dev/stdout
+RELEASE_MISSING=
 
 indent() { sed 's/^/  /'; }
 
@@ -140,8 +141,7 @@ usage() {
 		    Options:
 		        -o, --output        Output type. Options: stdout|file|file-tgz
 		        -c, --collect       Collection options: base|kubernetes|all
-		        -r, --release-name  Release name to use for the chart installation. Default value: the only trento-server
-		                            release of the namespace, else "trento-server".
+		        -r, --release-name  Release name to use for the chart installation. Default value: "trento-server".
 		                            Can also be set with the TRENTO_CHART_RELEASE_NAME environment variable.
 		        -n, --namespace     Kubernetes namespace used when installing the chart. Default value: "trento".
 		                            Can also be set with the TRENTO_K8S_NAMESPACE environment variable.
@@ -263,9 +263,10 @@ check_deps() {
 }
 
 cmdline "${ARGS[@]}"
-if [[ -z "$RELEASE_NAME" ]]; then
-	RELEASE_NAME=$(helm list -n "$NAMESPACE" -o json 2>/dev/null |
-		jq -r '[.[] | select(.chart | startswith("trento-server-"))] | if length == 1 then .[0].name else empty end' 2>/dev/null || true)
-	RELEASE_NAME=${RELEASE_NAME:-trento-server}
+if ! HELM_ERROR=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>&1 >/dev/null); then
+	RELEASE_MISSING="helm status $RELEASE_NAME -n $NAMESPACE failed: ${HELM_ERROR//$'\n'/ }. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."
+	echo "$RELEASE_MISSING" >&2
+	[[ "$OUTPUT" == /dev/stdout ]] || echo "$RELEASE_MISSING" >>"$OUTPUT"
 fi
 generate_output
+[[ -z "${RELEASE_MISSING:-}" ]] || exit 1
