@@ -7,6 +7,10 @@ set -e
 
 # K3s and the helm install script put kubectl and helm in /usr/local/bin, which is not in the PATH of sudo on SLES 16
 PATH="$PATH:/usr/local/bin"
+# K3s writes its kubeconfig to /etc/rancher/k3s/k3s.yaml, and sudo does not pass KUBECONFIG
+if [[ -z ${KUBECONFIG:-} && ! -e $HOME/.kube/config && -r /etc/rancher/k3s/k3s.yaml ]]; then
+	export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+fi
 
 readonly ARGS=("$@")
 declare -A VALID_FACILITIES=(
