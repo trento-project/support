@@ -187,9 +187,8 @@ log_entry $OF section "Supportconfig Plugin for $TITLE v${SVER}"
 HELM=$(command -v helm)
 KUBECTL=$(command -v kubectl)
 if [[ -n $HELM && -n $KUBECTL ]]; then
-    # trento-support reopens /dev/stdout for each section: the pipe keeps it from emptying this file
     command -v trento-support &>/dev/null &&
-        trento-support --output stdout --collect all --output stdout | cat
+        trento-support --output stdout --collect all
 elif [[ -n $HELM ]]; then
     log_entry $OF note "Trento Server - Kubernetes skipped: kubectl not found in PATH=$PATH"
 elif [[ -n $KUBECTL ]]; then
