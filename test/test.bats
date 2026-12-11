@@ -207,3 +207,52 @@ failing_status_helm() {
 
 	[ "$status" -eq 0 ]
 }
+
+@test "it should look for kubectl and helm in /usr/local/bin too" {
+	# shellcheck disable=SC2016 # the stand-in expands the variables when it runs
+	printf '#!/bin/sh\ncase "$1" in version) echo "PATH=$PATH" ;; *) echo "helm $*" ;; esac\n' >"$STUBS/helm"
+	PATH="$STUBS:/usr/bin:/bin" run "$BASH" ./trento-support.sh --output stdout --collect base
+
+	[[ "$output" == *"PATH=$STUBS:/usr/bin:/bin:/usr/local/bin"* ]]
+}
+
+# A copy of the script that looks for the K3s kubeconfig in the test folder; helm prints the KUBECONFIG it gets
+k3s_copy() {
+	touch "$BATS_TEST_TMPDIR/k3s.yaml"
+	sed "s#/etc/rancher/k3s/k3s.yaml#$BATS_TEST_TMPDIR/k3s.yaml#g" trento-support.sh >"$BATS_TEST_TMPDIR/trento-support.sh"
+	# shellcheck disable=SC2016 # the stand-in expands the variables when it runs
+	printf '#!/bin/sh\ncase "$1" in version) echo "KUBECONFIG=$KUBECONFIG" ;; *) echo "helm $*" ;; esac\n' >"$STUBS/helm"
+	mkdir -p "$BATS_TEST_TMPDIR/home"
+}
+
+@test "it should use the K3s kubeconfig when KUBECONFIG is not set" {
+	k3s_copy
+	HOME="$BATS_TEST_TMPDIR/home" run bash "$BATS_TEST_TMPDIR/trento-support.sh" --output stdout --collect base
+
+	[[ "$output" == *"KUBECONFIG=$BATS_TEST_TMPDIR/k3s.yaml"* ]]
+}
+
+@test "it should keep the KUBECONFIG of the environment" {
+	k3s_copy
+	HOME="$BATS_TEST_TMPDIR/home" KUBECONFIG=/custom/config run bash "$BATS_TEST_TMPDIR/trento-support.sh" --output stdout --collect base
+
+	[[ "$output" == *"KUBECONFIG=/custom/config"* ]]
+}
+
+@test "it should keep the kubeconfig in the home folder" {
+	k3s_copy
+	mkdir -p "$BATS_TEST_TMPDIR/home/.kube" && touch "$BATS_TEST_TMPDIR/home/.kube/config"
+	HOME="$BATS_TEST_TMPDIR/home" run bash "$BATS_TEST_TMPDIR/trento-support.sh" --output stdout --collect base
+
+	[[ "$output" == *"KUBECONFIG="$'\n'* ]]
+}
+
+@test "it should run without the which command" {
+	SYS="$BATS_TEST_TMPDIR/sys"
+	mkdir -p "$SYS"
+	for tool in bash sed date cat grep; do ln -s "$(command -v "$tool")" "$SYS/$tool"; done
+	PATH="$STUBS:$SYS" run "$BASH" ./trento-support.sh --output stdout --collect base
+
+	[[ "$output" != *"is required"* ]]
+	[[ "$output" == *"helm get hooks trento-server -n trento"* ]]
+}
