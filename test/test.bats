@@ -207,3 +207,11 @@ failing_status_helm() {
 
 	[ "$status" -eq 0 ]
 }
+
+@test "it should look for kubectl and helm in /usr/local/bin too" {
+	# shellcheck disable=SC2016 # the stand-in expands the variables when it runs
+	printf '#!/bin/sh\ncase "$1" in version) echo "PATH=$PATH" ;; *) echo "helm $*" ;; esac\n' >"$STUBS/helm"
+	PATH="$STUBS:/usr/bin:/bin" run "$BASH" ./trento-support.sh --output stdout --collect base
+
+	[[ "$output" == *"PATH=$STUBS:/usr/bin:/bin:/usr/local/bin"* ]]
+}
