@@ -6,6 +6,15 @@ setup() {
 	ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." >/dev/null 2>&1 && pwd)"
 
 	pushd "$ROOT" || exit
+
+	# Stand-ins for the cluster tools: each one prints the command it got
+	STUBS="$BATS_TEST_TMPDIR/bin"
+	mkdir -p "$STUBS"
+	for tool in helm kubectl jq yq; do
+		printf '#!/bin/sh\necho "%s $*"\n' "$tool" >"$STUBS/$tool"
+		chmod +x "$STUBS/$tool"
+	done
+	PATH="$STUBS:$PATH"
 }
 
 teardown() {
@@ -16,4 +25,14 @@ teardown() {
 	run ./trento-support.sh
 
 	[[ "$output" == *"Usage:"* ]]
+}
+
+@test "it should keep every section in the output file" {
+	cd "$BATS_TEST_TMPDIR" || exit
+	run bash "$ROOT/trento-support.sh" --output file --collect all
+
+	[ "$status" -eq 0 ]
+	report=$(cat ./*_support.txt)
+	[[ "$report" == *"helm version"* ]]
+	[[ "$report" == *"kubectl get pods"* ]]
 }
