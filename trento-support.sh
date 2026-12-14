@@ -17,7 +17,6 @@ declare -A VALID_FACILITIES=(
 RELEASE_NAME=${TRENTO_CHART_RELEASE_NAME:-"trento-server"}
 NAMESPACE=${TRENTO_K8S_NAMESPACE:-"trento"}
 OUTPUT=/dev/stdout
-RELEASE_MISSING=
 
 indent() { sed 's/^/  /'; }
 
@@ -113,7 +112,19 @@ collect_all() {
 	collect_kubernetes_state || echo "Error $? during 'kubernetes' collection" >>"$OUTPUT"
 }
 
+check_release() {
+	local helm_error message
+	helm_error=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>&1 >/dev/null) && return 0
+	message="helm status $RELEASE_NAME -n $NAMESPACE failed: ${helm_error//$'\n'/ }. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."
+	echo "$message" >&2
+	[[ "$OUTPUT" == /dev/stdout ]] || echo "$message" >>"$OUTPUT"
+	return 1
+}
+
 generate_output() {
+	local release_found=true
+	check_release || release_found=false
+
 	if [[ " ${arr[*]} " =~ "all" ]]; then
 		collect_all
 	else
@@ -131,6 +142,8 @@ generate_output() {
 		tar -czf "$OUTPUT.tar.gz" "$OUTPUT"
 		rm -f "$OUTPUT"
 	fi
+
+	[[ "$release_found" == true ]] || exit 1
 }
 
 usage() {
@@ -264,10 +277,4 @@ check_deps() {
 }
 
 cmdline "${ARGS[@]}"
-if ! HELM_ERROR=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>&1 >/dev/null); then
-	RELEASE_MISSING="helm status $RELEASE_NAME -n $NAMESPACE failed: ${HELM_ERROR//$'\n'/ }. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."
-	echo "$RELEASE_MISSING" >&2
-	[[ "$OUTPUT" == /dev/stdout ]] || echo "$RELEASE_MISSING" >>"$OUTPUT"
-fi
 generate_output
-[[ -z "${RELEASE_MISSING:-}" ]] || exit 1

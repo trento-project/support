@@ -226,9 +226,3 @@ failing_status_helm() {
 	[ "$(grep -c 'helm status trento-server -n trento failed' ./*_support.txt)" -eq 1 ]
 	[ "$(grep -c 'helm status trento-server -n trento failed' <<<"$output")" -eq 1 ]
 }
-
-@test "it should ignore a RELEASE_MISSING value from the environment" {
-	RELEASE_MISSING=inherited run bash ./trento-support.sh --output stdout --collect all
-
-	[ "$status" -eq 0 ]
-}
