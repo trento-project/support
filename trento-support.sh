@@ -46,7 +46,7 @@ collect_base_system() {
 	echo "#==[ Command ]======================================#"
 	echo "# $(which helm) get values $RELEASE_NAME -n $NAMESPACE"
 	helm get values "$RELEASE_NAME" -n "$NAMESPACE" | yq 'del(."trento-web".adminUser)'
-} &>"$OUTPUT"
+} &>>"$OUTPUT"
 
 collect_kubernetes_state() {
 	echo "#==[ Command ]======================================#"
@@ -82,11 +82,11 @@ collect_kubernetes_state() {
 		echo "# $(which crictl) images"
 		crictl images
 	fi
-} &>"$OUTPUT"
+} &>>"$OUTPUT"
 
 collect_all() {
-	collect_base_system || echo "Error $? during 'base' collection"
-	collect_kubernetes_state || echo "Error $? during 'kubernetes' collection"
+	collect_base_system || echo "Error $? during 'base' collection" >>"$OUTPUT"
+	collect_kubernetes_state || echo "Error $? during 'kubernetes' collection" >>"$OUTPUT"
 }
 
 generate_output() {
