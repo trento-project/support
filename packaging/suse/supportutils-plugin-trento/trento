@@ -184,9 +184,15 @@ log_entry $OF section "Supportconfig Plugin for $TITLE v${SVER}"
 ## Check for different Trento deployment types ##
 
 ### Trento Server - Kubernetes ###
-if rpm -q --quiet helm kubernetes-client; then
+HELM=$(command -v helm)
+KUBECTL=$(command -v kubectl)
+if [[ -n $HELM && -n $KUBECTL ]]; then
     command -v trento-support &>/dev/null &&
-        trento-support --output stdout --collect all --output stdout
+        trento-support --output stdout --collect all
+elif [[ -n $HELM ]]; then
+    log_entry $OF note "Trento Server - Kubernetes skipped: kubectl not found in PATH=$PATH"
+elif [[ -n $KUBECTL ]]; then
+    log_entry $OF note "Trento Server - Kubernetes skipped: helm not found in PATH=$PATH"
 fi
 
 ### Trento Server - Systemd ###
