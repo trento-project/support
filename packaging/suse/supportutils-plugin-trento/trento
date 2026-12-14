@@ -32,7 +32,6 @@ fi
 ### END Check if executed by supportconfig ###
 
 ### TODO ###
-# Detect and use usernames/database names/vhost name from config
 #check firewall
 
 #TODO sanitize these values
@@ -100,14 +99,35 @@ if rpm -q --quiet trento-web; then
 
     conf_files $OF /etc/trento/trento-web /etc/trento/trento-wanda /var/lib/pgsql/data/postgresql.conf /var/lib/pgsql/data/pg_hba.conf /etc/rabbitmq/rabbitmq.conf /etc/prometheus/prometheus.yml
     echo
+
+    # Names and ports from the Trento configuration, else the defaults of the documentation
+    # shellcheck source=/dev/null
+    env_value() { (set -a && . "$1" && echo "${!2}") 2>/dev/null; }
+    url_user() { [[ $1 =~ ^[a-z]+://([^:@/]+)(:[^@/]*)?@ ]] && echo "${BASH_REMATCH[1]}"; }
+    url_path() { [[ $1 =~ ^[a-z]+://[^/]+/([^?]+) ]] && printf '%b\n' "${BASH_REMATCH[1]//%/\\x}"; }
+    WEB_DATABASE_URL=$(env_value /etc/trento/trento-web DATABASE_URL)
+    WEB_EVENTSTORE_URL=$(env_value /etc/trento/trento-web EVENTSTORE_URL)
+    WANDA_DATABASE_URL=$(env_value /etc/trento/trento-wanda DATABASE_URL)
+    DB_TRENTO=$(url_path "$WEB_DATABASE_URL")
+    DB_TRENTO_USER=$(url_user "$WEB_DATABASE_URL")
+    DB_TRENTO_EVENTS=$(url_path "$WEB_EVENTSTORE_URL")
+    DB_TRENTO_EVENTS_USER=$(url_user "$WEB_EVENTSTORE_URL")
+    DB_WANDA=$(url_path "$WANDA_DATABASE_URL")
+    DB_WANDA_USER=$(url_user "$WANDA_DATABASE_URL")
+    VHOSTS=$(for F in trento-web trento-wanda; do url_path "$(env_value /etc/trento/$F AMQP_URL)"; done | sort -u)
+    WEB_PORT=$(env_value /etc/trento/trento-web PORT)
+    WANDA_PORT=$(env_value /etc/trento/trento-wanda PORT)
+    : "${DB_TRENTO:=trento}" "${DB_TRENTO_USER:=trento_user}" "${DB_TRENTO_EVENTS:=trento_event_store}"
+    : "${DB_TRENTO_EVENTS_USER:=trento_user}" "${DB_WANDA:=wanda}" "${DB_WANDA_USER:=wanda_user}"
+    : "${VHOSTS:=vhost}" "${WEB_PORT:=4000}" "${WANDA_PORT:=4001}"
     log_entry $OF section "Trento Web/Wanda health status"
-    log_cmd $OF curl -sS http://localhost:4000/api/readyz
+    log_cmd $OF curl -sS "http://localhost:${WEB_PORT}/api/readyz"
     echo
-    log_cmd $OF curl -sS http://localhost:4000/api/healthz
+    log_cmd $OF curl -sS "http://localhost:${WEB_PORT}/api/healthz"
     echo
-    log_cmd $OF curl -sS http://localhost:4001/api/readyz
+    log_cmd $OF curl -sS "http://localhost:${WANDA_PORT}/api/readyz"
     echo
-    log_cmd $OF curl -sS http://localhost:4001/api/healthz
+    log_cmd $OF curl -sS "http://localhost:${WANDA_PORT}/api/healthz"
     echo
     echo
 
@@ -115,45 +135,36 @@ if rpm -q --quiet trento-web; then
 
     echo "#==[ Postgresql permissions ]=======================#"
     echo "#==[ Trento databases ]=============================#"
-    DB_TRENTO=""
-    DB_TRENTO_EVENTS=""
-    DB_WANDA=""
-    DB_TRENTO_USER=""
-    DB_WANDA_USER=""
-    #TODO use detected database names
-    su - postgres -c 'psql -tlq | cut -d \| -f 1 | grep -wE "trento|trento_event_store|wanda"'
+    su - postgres -c "psql -tlq | cut -d '|' -f 1 | grep -wE '$DB_TRENTO|$DB_TRENTO_EVENTS|$DB_WANDA'"
     echo
 
-    echo "#==[ trento database permissions ]==================#"
-    #TODO detect trento-web database name/user from trento-web's DATABASE_URL
-    su - postgres -c "psql -d trento -c \"
+    echo "#==[ $DB_TRENTO database permissions ]==================#"
+    su - postgres -c "psql -d $DB_TRENTO -c \"
             SELECT grantor, grantee, table_schema, table_name, privilege_type
             FROM information_schema.table_privileges
-            WHERE grantee = 'trento_user'\""
+            WHERE grantee = '$DB_TRENTO_USER'\""
 
-    echo "#==[ trento_event_store database permissions ]======#"
-    #TODO detect trento-web database name/user from trento-web's EVENTSTORE_URL
-    su - postgres -c "psql -d trento_event_store -c \"
+    echo "#==[ $DB_TRENTO_EVENTS database permissions ]======#"
+    su - postgres -c "psql -d $DB_TRENTO_EVENTS -c \"
             SELECT grantor, grantee, table_schema, table_name, privilege_type
             FROM information_schema.table_privileges
-            WHERE grantee = 'trento_user'\""
+            WHERE grantee = '$DB_TRENTO_EVENTS_USER'\""
 
-    echo "#==[ wanda database permissions ]===================#"
-    #TODO detect trento-wanda database name/user from trento-wanda's DATABASE_URL
-    su - postgres -c "psql -d wanda -c \"
+    echo "#==[ $DB_WANDA database permissions ]===================#"
+    su - postgres -c "psql -d $DB_WANDA -c \"
             SELECT grantor, grantee, table_schema, table_name, privilege_type
             FROM information_schema.table_privileges
-            WHERE grantee = 'wanda_user'\""
+            WHERE grantee = '$DB_WANDA_USER'\""
 
     echo "#==[ Database sizes ]===============================#"
     su - postgres -c "psql -c \"
             SELECT datname, pg_size_pretty(pg_database_size(datname)) AS size
             FROM pg_database
-            WHERE datname IN ('trento','trento_event_store','wanda')
+            WHERE datname IN ('$DB_TRENTO','$DB_TRENTO_EVENTS','$DB_WANDA')
             ORDER BY datname\""
     echo
 
-    for DB in trento trento_event_store wanda; do
+    for DB in "$DB_TRENTO" "$DB_TRENTO_EVENTS" "$DB_WANDA"; do
         echo "#==[ Approximate row counts: $DB ]==================#"
         su - postgres -c "psql -d $DB -c \"
             SELECT schemaname, relname, n_live_tup AS approx_rows
@@ -162,7 +173,7 @@ if rpm -q --quiet trento-web; then
         echo
     done
 
-    for DB in trento trento_event_store wanda; do
+    for DB in "$DB_TRENTO" "$DB_TRENTO_EVENTS" "$DB_WANDA"; do
         echo "#==[ Table sizes: $DB ]=============================#"
         su - postgres -c "psql -d $DB -c \"
             SELECT
@@ -176,8 +187,9 @@ if rpm -q --quiet trento-web; then
     done
 
     log_entry $OF section "Rabbitmq Section"
-    #TODO detect vhost name from AMQP_URL
-    log_cmd $OF "rabbitmqctl list_permissions -p vhost 2>/dev/null"
+    for VHOST in $VHOSTS; do
+        log_cmd $OF "rabbitmqctl list_permissions -p $VHOST 2>/dev/null"
+    done
     echo "Permissions should be: .*      .*      .*"
 
     echo "#==[ Logs ]=========================================#"
