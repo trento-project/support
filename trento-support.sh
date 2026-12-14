@@ -51,8 +51,8 @@ collect_base_system() {
 	helm get notes "$RELEASE_NAME" -n "$NAMESPACE"
 
 	echo "#==[ Command ]======================================#"
-	echo "# $(which helm) get values $RELEASE_NAME -n $NAMESPACE"
-	helm get values "$RELEASE_NAME" -n "$NAMESPACE" | yq 'del(."trento-web".adminUser)'
+	echo "# $(which helm) get values $RELEASE_NAME -n $NAMESPACE -o yaml"
+	helm get values "$RELEASE_NAME" -n "$NAMESPACE" -o yaml | yq 'del(."trento-web".adminUser)'
 } &>>"$OUTPUT"
 
 collect_kubernetes_state() {

@@ -171,3 +171,19 @@ python_yq() {
 	[[ "$output" != *"secret-in-url"* ]]
 	[[ "$output" == *'"DATABASE_URL": "ecto://trento_user:*REMOVED*@db:5432/trento"'* ]]
 }
+
+@test "it should collect the helm values when the release has none" {
+	rm "$STUBS/yq"
+	cat >"$STUBS/helm" <<-'SH'
+		#!/bin/sh
+		case "$*" in
+		"get values"*"-o yaml"*) echo null ;;
+		"get values"*) printf 'USER-SUPPLIED VALUES:\nnull\n' ;;
+		*) echo "helm $*" ;;
+		esac
+	SH
+	run bash ./trento-support.sh --output stdout --collect base -n trento
+
+	[ "$status" -eq 0 ]
+	[[ "$output" != *"USER-SUPPLIED VALUES"* ]]
+}
