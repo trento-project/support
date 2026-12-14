@@ -36,3 +36,12 @@ teardown() {
 	[[ "$report" == *"helm version"* ]]
 	[[ "$report" == *"kubectl get pods"* ]]
 }
+
+@test "it should write the collection errors to the output file" {
+	printf '#!/bin/sh\nexit 1\n' >"$STUBS/yq"
+	cd "$BATS_TEST_TMPDIR" || exit
+	run bash "$ROOT/trento-support.sh" --output file --collect all
+
+	[ "$(grep -c "Error 1 during 'base' collection" ./*_support.txt)" -eq 1 ]
+	[[ "$output" != *"during 'base' collection"* ]]
+}

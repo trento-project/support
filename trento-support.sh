@@ -85,8 +85,8 @@ collect_kubernetes_state() {
 } &>>"$OUTPUT"
 
 collect_all() {
-	collect_base_system || echo "Error $? during 'base' collection"
-	collect_kubernetes_state || echo "Error $? during 'kubernetes' collection"
+	collect_base_system || echo "Error $? during 'base' collection" >>"$OUTPUT"
+	collect_kubernetes_state || echo "Error $? during 'kubernetes' collection" >>"$OUTPUT"
 }
 
 generate_output() {
