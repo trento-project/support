@@ -76,6 +76,8 @@ log_entry $OF section "Supportconfig Plugin for $TITLE v${SVER}"
 ## Check for different Trento deployment types ##
 
 ### Trento Server - Kubernetes ###
+# K3s and manual installs put kubectl in /usr/local/bin, which is not in the PATH of sudo on SLES 16
+PATH="$PATH:/usr/local/bin"
 HELM=$(command -v helm)
 KUBECTL=$(command -v kubectl)
 if [[ -n $HELM && -n $KUBECTL ]]; then
