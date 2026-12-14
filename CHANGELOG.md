@@ -4,6 +4,32 @@
 -->
 # Changelog
 
+## 3.2.1 - 2026-12-14
+
+### What's Changed
+
+#### Features
+
+* Collect the other component logs, pod descriptions and events (#57) @trentobot, @nelsonkopliku
+
+#### Bug Fixes
+
+* Find kubectl and helm in /usr/local/bin under sudo (#66) @trentobot, @nelsonkopliku
+* Read the database, vhost and port names from the Trento configuration (#62) @trentobot, @nelsonkopliku
+* Use the trento-server release and name the variables when it is not found (#64) @trentobot, @nelsonkopliku
+* Collect the manifest with the Go and the Python yq and mask its secrets (#61) @trentobot, @nelsonkopliku
+* Default the namespace to trento (#63) @trentobot, @nelsonkopliku
+* Keep every section in the trento-support output file (#60) @trentobot, @nelsonkopliku
+* Run the plug-in alone with the supportconfig helpers (#59) @trentobot, @nelsonkopliku
+* Read the PostgreSQL journal from the postgresql unit (#65) @trentobot, @nelsonkopliku
+* Detect Kubernetes hosts by the helm and kubectl commands (#58) @trentobot, @nelsonkopliku
+
+#### Dependencies
+
+* Bump the common-workflows group with 4 updates (#56) @trentobot, [@dependabot[bot]](https://github.com/apps/dependabot)
+
+**Full Changelog**: https://github.com/trento-project/support/compare/3.2.0...3.2.1
+
 ## 3.2.0 - 2026-10-20
 
 ### What's Changed
@@ -28,10 +54,8 @@
 * Bump actions/checkout from 5.0.1 to 7.0.1 (#32) [@dependabot[bot]](https://github.com/apps/dependabot)
 * Bump endorama/asdf-parse-tool-versions from 1.3.4 to 1.6.0 (#30) [@dependabot[bot]](https://github.com/apps/dependabot)
 * Bump the common-workflows group across 1 directory with 2 updates (#26) [@dependabot[bot]](https://github.com/apps/dependabot)
-
 </details>
 **Full Changelog**: https://github.com/trento-project/support/compare/3.1.0...3.2.0
-
 ## 3.1.0 - 2026-05-19
 
 ### What's Changed
