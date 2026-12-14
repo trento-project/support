@@ -31,6 +31,8 @@ collect_base_system() {
 	echo "# $(which helm) version"
 	helm version
 
+	check_release || return 0
+
 	echo "#==[ Command ]======================================#"
 	echo "# $(which helm) get hooks $RELEASE_NAME -n $NAMESPACE"
 	helm get hooks "$RELEASE_NAME" -n "$NAMESPACE"
@@ -112,7 +114,19 @@ collect_all() {
 	collect_kubernetes_state || echo "Error $? during 'kubernetes' collection" >>"$OUTPUT"
 }
 
+check_release() {
+	local helm_error message
+	helm_error=$(helm status "$RELEASE_NAME" -n "$NAMESPACE" 2>&1 >/dev/null) && return 0
+	message="helm status $RELEASE_NAME -n $NAMESPACE failed: ${helm_error//$'\n'/ }. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."
+	echo "$message"
+	[[ "$OUTPUT" == /dev/stdout ]] || echo "$message" >&3
+	return 1
+}
+
 generate_output() {
+	# check_release runs inside a section that writes to the report, fd 3 keeps the terminal
+	exec 3>&2
+
 	if [[ " ${arr[*]} " =~ "all" ]]; then
 		collect_all
 	else
