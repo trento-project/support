@@ -15,132 +15,25 @@ TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 
 ### Check if executed by supportconfig ###
 PP_COMM="$(cat /proc/$(grep -i ppid /proc/$$/status | awk '{print $2}')/comm)"
-if [[ $PP_COMM == "supportconfig" ]]; then
-    RCFILE="/usr/lib/supportconfig/resources/supportconfig.rc"
-    OF=plugin-trento.txt
-    [ -s $RCFILE ] && . $RCFILE || {
-        echo "ERROR: Initializing resource file: $RCFILE"
-        exit 1
-    }
-else
-    OF=trento-support-$HOSTNAME-$TIMESTAMP.txt
-
-    rpm_verify() {
-        LOGFILE=$LOG/$1
-        INPUT_RPM=$2
-        echo "#==[ Verification ]=================================#" >>"$LOGFILE"
-        if rpm -q $INPUT_RPM &>/dev/null; then
-            for RPM in $(rpm -q $INPUT_RPM); do
-                echo "# rpm -V $RPM" >>"$LOGFILE"
-                rpm -V $RPM >>"$LOGFILE" 2>&1
-                ERR=$?
-                if (($ERR)); then
-                    echo "# Verification Status: Differences Found" >>"$LOGFILE"
-                else
-                    echo "# Verification Status: Passed" >>"$LOGFILE"
-                fi
-                echo >>"$LOGFILE"
-            done
-            return 0
-        else
-            echo "# RPM Not Installed: $INPUT_RPM" >>"$LOGFILE"
-            echo >>"$LOGFILE"
-            return 1
-        fi
-    }
-
-    # log_entry file type label
-    log_entry() {
-        LOGFILE=$LOG/$1
-        shift
-        ENTRY_TYPE=$1
-        shift
-        ENTRY_LABEL="$@"
-        case $ENTRY_TYPE in
-        command) ENTRY_HEADER="#==[ Command ]======================================#" ;;
-        conf) ENTRY_HEADER="#==[ Configuration File ]===========================#" ;;
-        log) ENTRY_HEADER="#==[ Log File ]=====================================#" ;;
-        note) ENTRY_HEADER="#==[ Note ]=========================================#" ;;
-        summary) ENTRY_HEADER="#==[ Summary ]======================================#" ;;
-        *) ENTRY_HEADER="#==[ Entry ]========================================#" ;;
-        esac
-        echo "$ENTRY_HEADER" >>"$LOGFILE"
-        echo "# $ENTRY_LABEL" >>"$LOGFILE"
-        echo >>"$LOGFILE"
-    }
-
-    # Input: logfilename "text"
-    log_write() {
-        LOGFILE=$LOG/$1
-        shift
-        echo "$@" >>"$LOGFILE"
-    }
-
-    _log_cmd() {
-        EXIT_STATUS=0
-        shift
-        CMDLINE=($@)
-        CMDBIN=${CMDLINE[0]}
-        CMD=($(command -v $CMDBIN))
-        echo "#==[ Command ]======================================#"
-        if [[ -x "${CMD[0]}" ]]; then
-            CMDLINE[0]="${CMD[0]}"
-            echo "# ${CMDLINE[@]}"
-            bash -c "${CMDLINE[*]}" 2>&1
-            EXIT_STATUS=$?
-        else
-            echo "# ${CMDLINE[@]}"
-            echo "ERROR: Command not found or not executable"
-            EXIT_STATUS=1
-        fi
-        echo
-        return $EXIT_STATUS
-    }
-
-    log_cmd() {
-        LOGFILE=$LOG/$1
-        _log_cmd "$@" >>"$LOGFILE"
-    }
-
-    # Input: logfilename lines logfiles...
-    # If lines = 0, includes the entire log file
-    log_files() {
-        LOGFILE=$LOG/$1
-        shift
-        LOGLINES=$1
-        shift
-        for CONF in $@; do
-            BAD_FILE=$(echo "$CONF" | egrep "\.tbz$|\.bz2$|\.gz$|\.zip$|\.xz$")
-            if [[ -n "$BAD_FILE" ]]; then
-                continue
-            fi
-            echo "#==[ Log File ]=====================================#" >>$LOGFILE
-            CONF=$(echo $CONF | sed -e "s/%7B%20%7D%7B%20%7D/ /g")
-            if [[ -f "$CONF" ]]; then
-                wait_trace_on "$CONF"
-                if ! (($LOGLINES)); then
-                    echo "# $CONF" >>$LOGFILE
-                    sed -e 's/\r//g' "$CONF" >>$LOGFILE
-                else
-                    echo "# $CONF - Last $LOGLINES Lines" >>$LOGFILE
-                    tail -$LOGLINES "$CONF" | sed -e 's/\r//g' >>$LOGFILE
-                fi
-                echo >>$LOGFILE
-                wait_trace_off
-            else
-                echo "# $CONF - File not found" >>$LOGFILE
-            fi
-            echo >>$LOGFILE
-        done
-    }
-
+RCFILE="/usr/lib/supportconfig/resources/supportconfig.rc"
+[ -s $RCFILE ] && . $RCFILE || {
+    echo "ERROR: Initializing resource file: $RCFILE"
+    exit 1
+}
+OF=plugin-trento.txt
+if [[ $PP_COMM != "supportconfig" ]]; then
+    # Run alone: collect everything in a new folder, like supportconfig does
+    LOG=/var/log/trento-support-$HOSTNAME-$TIMESTAMP
+    umask 077
+    mkdir "$LOG" || exit 1
+    echo "Collecting in $LOG"
+    exec >>"$LOG/$OF" 2>&1
 fi
 ### END Check if executed by supportconfig ###
 
 ### TODO ###
 # Detect and use usernames/database names/vhost name from config
 #check firewall
-#run standalone if not executed by supportconfig
 
 #TODO sanitize these values
 # password from AMQP_URL
