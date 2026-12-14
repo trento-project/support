@@ -209,6 +209,16 @@ failing_status_helm() {
 	[[ "$output" == *"kubectl get nodes"* ]]
 }
 
+@test "it should skip the helm commands of the release when it is not found" {
+	failing_status_helm "Error: release: not found"
+	run bash ./trento-support.sh --output stdout --collect base
+
+	[ "$status" -eq 0 ]
+	[ "$(grep -c 'helm status trento-server -n trento failed' <<<"$output")" -eq 1 ]
+	[[ "$output" == *"helm version"* ]]
+	[[ "$output" != *"helm get"* ]]
+}
+
 @test "it should show the helm error when helm cannot reach the cluster" {
 	failing_status_helm "Error: Kubernetes cluster unreachable"
 	run bash ./trento-support.sh --output stdout --collect all
