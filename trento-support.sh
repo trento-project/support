@@ -118,12 +118,10 @@ check_release() {
 	message="helm status $RELEASE_NAME -n $NAMESPACE failed: ${helm_error//$'\n'/ }. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."
 	echo "$message" >&2
 	[[ "$OUTPUT" == /dev/stdout ]] || echo "$message" >>"$OUTPUT"
-	return 1
 }
 
 generate_output() {
-	local release_found=true
-	check_release || release_found=false
+	check_release
 
 	if [[ " ${arr[*]} " =~ "all" ]]; then
 		collect_all
@@ -142,8 +140,6 @@ generate_output() {
 		tar -czf "$OUTPUT.tar.gz" "$OUTPUT"
 		rm -f "$OUTPUT"
 	fi
-
-	[[ "$release_found" == true ]] || exit 1
 }
 
 usage() {

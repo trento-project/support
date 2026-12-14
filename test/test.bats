@@ -203,7 +203,7 @@ failing_status_helm() {
 	failing_status_helm "Error: release: not found"
 	run bash ./trento-support.sh --output stdout --collect all
 
-	[ "$status" -eq 1 ]
+	[ "$status" -eq 0 ]
 	[[ "$output" == *"helm status trento-server -n trento failed: Error: release: not found. If Trento Server uses another release or namespace, set TRENTO_CHART_RELEASE_NAME and TRENTO_K8S_NAMESPACE, or use -r and -n."* ]]
 	[ "$(grep -c 'helm status trento-server -n trento failed' <<<"$output")" -eq 1 ]
 	[[ "$output" == *"kubectl get nodes"* ]]
@@ -213,7 +213,7 @@ failing_status_helm() {
 	failing_status_helm "Error: Kubernetes cluster unreachable"
 	run bash ./trento-support.sh --output stdout --collect all
 
-	[ "$status" -eq 1 ]
+	[ "$status" -eq 0 ]
 	[[ "$output" == *"helm status trento-server -n trento failed: Error: Kubernetes cluster unreachable."* ]]
 }
 
@@ -222,7 +222,7 @@ failing_status_helm() {
 	cd "$BATS_TEST_TMPDIR"
 	run bash "$ROOT/trento-support.sh" --output file --collect all
 
-	[ "$status" -eq 1 ]
+	[ "$status" -eq 0 ]
 	[ "$(grep -c 'helm status trento-server -n trento failed' ./*_support.txt)" -eq 1 ]
 	[ "$(grep -c 'helm status trento-server -n trento failed' <<<"$output")" -eq 1 ]
 }
