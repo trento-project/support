@@ -144,7 +144,7 @@ python_yq() {
 	[[ "$output" == *'"LOG_LEVEL"'* ]]
 }
 
-@test "it should collect the manifest with the Python yq of SLES for SAP 15 SP4 and SP5" {
+@test "it should collect the manifest with the Python yq of PackageHub" {
 	manifest_helm
 	python_yq
 	run bash ./trento-support.sh --output stdout --collect base -n trento
