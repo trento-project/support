@@ -288,7 +288,7 @@ if rpm -q --quiet trento-web; then
     echo "Permissions should be: .*      .*      .*"
 
     echo "#==[ Logs ]=========================================#"
-    for UNIT in trento-web trento-wanda postgresql-server rabbitmq-server prometheus; do
+    for UNIT in trento-web trento-wanda postgresql rabbitmq-server prometheus; do
         log_cmd $OF "journalctl -u ${UNIT} | tail -${VAR_OPTION_LINE_COUNT}"
     done
 
