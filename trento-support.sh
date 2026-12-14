@@ -77,6 +77,22 @@ collect_kubernetes_state() {
 	echo "# $(which kubectl) describe deployments -n $NAMESPACE"
 	kubectl describe deployments -n "$NAMESPACE"
 
+	# PostgreSQL, RabbitMQ, Prometheus and the MCP server are optional in the chart
+	for component in sts/"$RELEASE_NAME"-postgresql sts/"$RELEASE_NAME"-rabbitmq \
+		deploy/"$RELEASE_NAME"-prometheus-server deploy/"$RELEASE_NAME"-mcp-server; do
+		echo "#==[ Command ]======================================#"
+		echo "# $(which kubectl) logs $component -n $NAMESPACE"
+		kubectl logs "$component" -n "$NAMESPACE" || true
+	done
+
+	echo "#==[ Command ]======================================#"
+	echo "# $(which kubectl) describe pods -n $NAMESPACE"
+	kubectl describe pods -n "$NAMESPACE"
+
+	echo "#==[ Command ]======================================#"
+	echo "# $(which kubectl) get events -n $NAMESPACE"
+	kubectl get events -n "$NAMESPACE"
+
 	if [ "$COLLECT_CRICTL" != "false" ]; then
 		echo "#==[ Command ]======================================#"
 		echo "# $(which crictl) images"
