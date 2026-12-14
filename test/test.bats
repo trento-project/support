@@ -15,6 +15,8 @@ setup() {
 		chmod +x "$STUBS/$tool"
 	done
 	PATH="$STUBS:$PATH"
+
+	unset TRENTO_K8S_NAMESPACE TRENTO_CHART_RELEASE_NAME
 }
 
 teardown() {
@@ -44,4 +46,22 @@ teardown() {
 
 	[ "$(grep -c "Error 1 during 'base' collection" ./*_support.txt)" -eq 1 ]
 	[[ "$output" != *"during 'base' collection"* ]]
+}
+
+@test "it should use the trento namespace by default" {
+	run bash ./trento-support.sh --output stdout --collect kubernetes
+
+	[[ "$output" == *"kubectl get pods -n trento"* ]]
+}
+
+@test "it should use the namespace of TRENTO_K8S_NAMESPACE" {
+	TRENTO_K8S_NAMESPACE=default run bash ./trento-support.sh --output stdout --collect kubernetes
+
+	[[ "$output" == *"kubectl get pods -n default"* ]]
+}
+
+@test "it should prefer the -n option to TRENTO_K8S_NAMESPACE" {
+	TRENTO_K8S_NAMESPACE=default run bash ./trento-support.sh --output stdout --collect kubernetes -n suse-trento
+
+	[[ "$output" == *"kubectl get pods -n suse-trento"* ]]
 }
